@@ -1,0 +1,137 @@
+<%- include('../../partials/page-header', {
+  title: isEdit ? 'Editar producto' : 'Nuevo producto',
+  subtitle: isEdit
+    ? 'Actualiza la informacion del producto. El stock solo cambia al registrar movimientos.'
+    : 'Registra un nuevo producto en el catalogo del inventario.',
+  actionHref: '/productos',
+  actionLabel: 'Volver a productos'
+}) %>
+
+<%
+  const categoryOptions = [
+    { value: '', label: 'Selecciona una categoria' },
+    ...categories.map((category) => ({ value: String(category._id), label: category.name }))
+  ];
+  const supplierOptions = [
+    { value: '', label: 'Sin proveedor' },
+    ...suppliers.map((supplier) => ({ value: String(supplier._id), label: supplier.name }))
+  ];
+%>
+
+<div class="mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+  <%- include('../../partials/form-errors', { formErrors: formErrors }) %>
+
+  <form method="POST" action="<%= isEdit ? `/productos/${product._id}` : '/productos' %>" class="grid gap-5 sm:grid-cols-2">
+    <% if (isEdit) { %>
+      <input type="hidden" name="_method" value="PUT">
+    <% } %>
+
+    <div class="sm:col-span-2">
+      <%- include('../../partials/form-field', {
+        label: 'Nombre del producto',
+        name: 'name',
+        value: formData.name,
+        required: true,
+        placeholder: 'Ej. Teclado mecanico RGB'
+      }) %>
+    </div>
+
+    <%- include('../../partials/form-field', {
+      label: 'SKU',
+      name: 'sku',
+      value: formData.sku,
+      required: true,
+      placeholder: 'Ej. TEC-001',
+      help: 'Codigo unico. Se guarda en mayusculas.'
+    }) %>
+
+    <%- include('../../partials/form-field', {
+      label: 'Categoria',
+      name: 'category',
+      type: 'select',
+      value: formData.category,
+      options: categoryOptions,
+      required: true
+    }) %>
+
+    <%- include('../../partials/form-field', {
+      label: 'Precio unitario',
+      name: 'price',
+      type: 'number',
+      value: formData.price,
+      required: true,
+      min: 0,
+      step: '0.01',
+      placeholder: '0.00'
+    }) %>
+
+    <%- include('../../partials/form-field', {
+      label: 'Stock minimo',
+      name: 'minStock',
+      type: 'number',
+      value: formData.minStock,
+      required: true,
+      min: 0,
+      step: 1,
+      help: 'Umbral para mostrar la alerta de stock bajo.'
+    }) %>
+
+    <% if (isEdit) { %>
+      <%- include('../../partials/form-field', {
+        label: 'Stock actual',
+        name: 'stock',
+        type: 'number',
+        value: formData.stock,
+        disabled: true,
+        help: 'El stock se modifica unicamente desde la pestana Movimientos.'
+      }) %>
+    <% } else { %>
+      <%- include('../../partials/form-field', {
+        label: 'Stock inicial',
+        name: 'stock',
+        type: 'number',
+        value: formData.stock,
+        required: true,
+        min: 0,
+        step: 1,
+        help: 'Cantidad disponible al momento del registro.'
+      }) %>
+    <% } %>
+
+    <%- include('../../partials/form-field', {
+      label: 'Proveedor',
+      name: 'supplier',
+      type: 'select',
+      value: formData.supplier,
+      options: supplierOptions
+    }) %>
+
+    <div class="sm:col-span-2">
+      <%- include('../../partials/form-field', {
+        label: 'Descripcion',
+        name: 'description',
+        type: 'textarea',
+        value: formData.description,
+        placeholder: 'Caracteristicas, presentacion o notas del producto (opcional).',
+        rows: 3
+      }) %>
+    </div>
+
+    <label class="flex items-start gap-3 rounded-xl border border-slate-200 px-4 py-3 sm:col-span-2">
+      <input type="checkbox" name="active" <%= formData.active ? 'checked' : '' %> class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+      <span class="text-sm text-slate-700">
+        Producto activo
+        <span class="block text-xs text-slate-400">Los productos inactivos no aparecen al registrar movimientos.</span>
+      </span>
+    </label>
+
+    <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:col-span-2 sm:flex-row sm:justify-end">
+      <a href="/productos" class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50">
+        Cancelar
+      </a>
+      <button type="submit" class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/30 transition hover:bg-indigo-700">
+        <%= isEdit ? 'Guardar cambios' : 'Crear producto' %>
+      </button>
+    </div>
+  </form>
+</div>

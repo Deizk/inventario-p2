@@ -1,0 +1,68 @@
+<%- include('../../partials/page-header', {
+  title: isEdit ? 'Editar proveedor' : 'Nuevo proveedor',
+  subtitle: isEdit
+    ? 'Actualiza los datos de contacto del proveedor.'
+    : 'Registra un nuevo proveedor para el inventario.',
+  actionHref: '/proveedores',
+  actionLabel: 'Volver a proveedores'
+}) %>
+
+<div class="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+  <%- include('../../partials/form-errors', { formErrors: formErrors }) %>
+
+  <form method="POST" action="<%= isEdit ? `/proveedores/${supplier._id}` : '/proveedores' %>" class="grid gap-5 sm:grid-cols-2">
+    <% if (isEdit) { %>
+      <input type="hidden" name="_method" value="PUT">
+    <% } %>
+
+    <div class="sm:col-span-2">
+      <%- include('../../partials/form-field', {
+        label: 'Nombre del proveedor',
+        name: 'name',
+        value: formData.name,
+        required: true,
+        placeholder: 'Ej. Distribuidora Andina S.A.S.'
+      }) %>
+    </div>
+
+    <%- include('../../partials/form-field', {
+      label: 'Persona de contacto',
+      name: 'contactName',
+      value: formData.contactName,
+      placeholder: 'Ej. Maria Gomez'
+    }) %>
+
+    <%- include('../../partials/form-field', {
+      label: 'Telefono',
+      name: 'phone',
+      value: formData.phone,
+      placeholder: 'Ej. +57 300 123 4567'
+    }) %>
+
+    <%- include('../../partials/form-field', {
+      label: 'Correo electronico',
+      name: 'email',
+      type: 'email',
+      value: formData.email,
+      placeholder: 'Ej. ventas@proveedor.com'
+    }) %>
+
+    <div class="sm:col-span-2">
+      <%- include('../../partials/form-field', {
+        label: 'Direccion',
+        name: 'address',
+        value: formData.address,
+        placeholder: 'Direccion o ciudad del proveedor (opcional).'
+      }) %>
+    </div>
+
+    <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:col-span-2 sm:flex-row sm:justify-end">
+      <a href="/proveedores" class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50">
+        Cancelar
+      </a>
+      <button type="submit" class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/30 transition hover:bg-indigo-700">
+        <%= isEdit ? 'Guardar cambios' : 'Crear proveedor' %>
+      </button>
+    </div>
+  </form>
+</div>

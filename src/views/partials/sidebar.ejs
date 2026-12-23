@@ -1,0 +1,41 @@
+<%
+  const navTabs = typeof tabs !== 'undefined' ? tabs : [];
+  const currentTab = typeof activeTab !== 'undefined' ? activeTab : '';
+%>
+<aside
+  id="sidebar"
+  class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-slate-800 bg-slate-900 text-slate-100 transition-transform duration-200 md:static md:translate-x-0"
+>
+  <div class="border-b border-white/10 p-5">
+    <a href="/productos" class="flex items-center gap-3">
+      <span class="grid h-10 w-10 place-items-center rounded-xl bg-indigo-500 text-sm font-bold text-white shadow-lg shadow-indigo-900/40">IN</span>
+      <span>
+        <span class="block text-sm font-semibold tracking-wide">Inventario</span>
+        <span class="block text-xs text-slate-400">Gestion de stock</span>
+      </span>
+    </a>
+  </div>
+
+  <nav class="flex-1 space-y-1 overflow-y-auto p-3" aria-label="Pestanas principales">
+    <% navTabs.forEach((tab) => { %>
+      <a
+        href="<%= tab.href %>"
+        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition <%= currentTab === tab.key ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-950/30' : 'text-slate-300 hover:bg-white/5 hover:text-white' %>"
+        <%= currentTab === tab.key ? 'aria-current="page"' : '' %>
+      >
+        <span class="<%= currentTab === tab.key ? 'text-white' : 'text-slate-400 group-hover:text-indigo-300' %>"><%- tab.icon %></span>
+        <span class="flex-1">
+          <%= tab.label %>
+          <span class="block text-[11px] font-normal <%= currentTab === tab.key ? 'text-indigo-100' : 'text-slate-500' %>"><%= tab.description %></span>
+        </span>
+      </a>
+    <% }) %>
+  </nav>
+
+  <div class="border-t border-white/10 p-4 text-xs text-slate-400">
+    <p class="font-medium text-slate-300">Node.js · Express · MongoDB</p>
+    <p class="mt-0.5">Plantillas EJS + Tailwind CSS</p>
+  </div>
+</aside>
+
+<div id="sidebar-backdrop" class="fixed inset-0 z-30 hidden bg-slate-900/50 md:hidden"></div>

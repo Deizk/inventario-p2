@@ -1,0 +1,59 @@
+<%
+  const fieldType = typeof type !== 'undefined' ? type : 'text';
+  const fieldValue = typeof value !== 'undefined' && value !== null ? value : '';
+  const fieldRequired = typeof required !== 'undefined' ? required : false;
+  const fieldPlaceholder = typeof placeholder !== 'undefined' ? placeholder : '';
+  const fieldHelp = typeof help !== 'undefined' ? help : '';
+  const fieldDisabled = typeof disabled !== 'undefined' ? disabled : false;
+  const fieldRows = typeof rows !== 'undefined' ? rows : 3;
+  const fieldOptions = typeof options !== 'undefined' ? options : [];
+  const fieldName = name;
+  const inputClass = 'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500';
+%>
+<label class="block" for="field-<%= fieldName %>">
+  <span class="mb-1.5 block text-sm font-medium text-slate-700">
+    <%= label %><% if (fieldRequired) { %> <span class="text-rose-500">*</span><% } %>
+  </span>
+
+  <% if (fieldType === 'textarea') { %>
+    <textarea
+      id="field-<%= fieldName %>"
+      name="<%= fieldName %>"
+      rows="<%= fieldRows %>"
+      placeholder="<%= fieldPlaceholder %>"
+      class="<%= inputClass %>"
+      <%= fieldRequired ? 'required' : '' %>
+      <%= fieldDisabled ? 'disabled' : '' %>
+    ><%= fieldValue %></textarea>
+  <% } else if (fieldType === 'select') { %>
+    <select
+      id="field-<%= fieldName %>"
+      name="<%= fieldName %>"
+      class="<%= inputClass %>"
+      <%= fieldRequired ? 'required' : '' %>
+      <%= fieldDisabled ? 'disabled' : '' %>
+    >
+      <% fieldOptions.forEach((option) => { %>
+        <option value="<%= option.value %>" <%= String(option.value) === String(fieldValue) ? 'selected' : '' %>><%= option.label %></option>
+      <% }) %>
+    </select>
+  <% } else { %>
+    <input
+      id="field-<%= fieldName %>"
+      type="<%= fieldType %>"
+      name="<%= fieldName %>"
+      value="<%= fieldValue %>"
+      placeholder="<%= fieldPlaceholder %>"
+      class="<%= inputClass %>"
+      <%= fieldRequired ? 'required' : '' %>
+      <%= fieldDisabled ? 'disabled' : '' %>
+      <% if (typeof step !== 'undefined') { %>step="<%= step %>"<% } %>
+      <% if (typeof min !== 'undefined') { %>min="<%= min %>"<% } %>
+      <% if (typeof max !== 'undefined') { %>max="<%= max %>"<% } %>
+    >
+  <% } %>
+
+  <% if (fieldHelp) { %>
+    <span class="mt-1.5 block text-xs text-slate-400"><%= fieldHelp %></span>
+  <% } %>
+</label>
