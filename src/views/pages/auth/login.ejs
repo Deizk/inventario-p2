@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body class="min-h-screen bg-slate-100 font-sans text-slate-800 antialiased">
+  <%
+    const safeFieldErrors = typeof fieldErrors !== 'undefined' ? fieldErrors : {};
+    const usernameError = safeFieldErrors.username || '';
+    const passwordError = safeFieldErrors.password || '';
+  %>
+  <main class="flex min-h-screen items-center justify-center px-4 py-8">
+    <section class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/60 sm:p-7">
+      <div class="mb-5 flex flex-col items-center text-center">
+        <span class="grid h-11 w-11 place-items-center rounded-xl bg-indigo-500 text-sm font-bold text-white shadow-lg shadow-indigo-900/20">IN</span>
+        <h1 class="mt-3 text-xl font-bold tracking-tight text-slate-900">Iniciar sesion</h1>
+        <p class="mt-1 text-xs leading-relaxed text-slate-500">Ingresa tus credenciales para acceder al sistema de inventario.</p>
+      </div>
+
+      <%- include('../../partials/form-errors', { formErrors: formErrors }) %>
+
+      <form method="POST" action="/login" class="space-y-3.5" data-validate data-loading-text="Ingresando...">
+        <div>
+          <label for="username" class="field-label">Usuario</label>
+          <input
+            id="username"
+            name="username"
+            type="text"
+            value="<%= formData.username %>"
+            autocomplete="username"
+            required
+            maxlength="40"
+            autofocus
+            data-field-label="Usuario"
+            data-required-message="El usuario es obligatorio."
+            aria-invalid="<%= usernameError ? 'true' : 'false' %>"
+            <% if (usernameError) { %>aria-describedby="username-error"<% } %>
+            class="field<%= usernameError ? ' field-invalid' : '' %>"
+            placeholder="Ingresa tu usuario"
+          >
+          <p id="username-error" data-field-error="username" role="alert" class="<%= usernameError ? '' : 'hidden ' %>mt-1 text-xs font-medium text-rose-600"><%= usernameError %></p>
+        </div>
+
+        <div>
+          <label for="password" class="field-label">Contrasena</label>
+          <div class="relative">
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              maxlength="200"
+              data-field-label="Contrasena"
+              data-required-message="La contrasena es obligatoria."
+              aria-invalid="<%= passwordError ? 'true' : 'false' %>"
+              <% if (passwordError) { %>aria-describedby="password-error"<% } %>
+              class="field pr-10<%= passwordError ? ' field-invalid' : '' %>"
+              placeholder="Ingresa tu contrasena"
+            >
+            <button
+              type="button"
+              id="toggle-password"
+              class="btn btn-ghost btn-icon absolute right-0.5 top-1/2 -translate-y-1/2 text-slate-400"
+              aria-label="Mostrar contrasena"
+              aria-pressed="false"
+              title="Mostrar contrasena"
+            >
+              <svg id="eye-open" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <svg id="eye-off" class="hidden h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+              </svg>
+            </button>
+          </div>
+          <p id="password-error" data-field-error="password" role="alert" class="<%= passwordError ? '' : 'hidden ' %>mt-1 text-xs font-medium text-rose-600"><%= passwordError %></p>
+        </div>
+
+        <button type="submit" data-submit-button class="btn btn-primary w-full">
+          Ingresar
+        </button>
+      </form>
+
+      <% if (typeof demoUsers !== 'undefined' && demoUsers.length) { %>
+        <div class="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3">
+          <p class="text-center text-[10px] font-semibold uppercase tracking-wider text-slate-500">Credenciales de prueba</p>
+          <ul class="mt-2.5 space-y-1.5">
+            <% demoUsers.forEach((demoUser) => { %>
+              <li class="rounded-lg bg-white px-2.5 py-2 text-xs shadow-sm">
+                <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  <%= demoUser.role === 'admin' ? 'Administrador' : 'Cajero' %>
+                </span>
+                <span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-700">
+                  <span>Usuario: <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-800"><%= demoUser.username %></code></span>
+                  <span>Contrasena: <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-800"><%= demoUser.password %></code></span>
+                </span>
+              </li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } %>
+    </section>
+  </main>
+
+  <script src="/js/validation.js"></script>
+  <script>
+    (() => {
+      const passwordInput = document.getElementById('password');
+      const toggleButton = document.getElementById('toggle-password');
+      const eyeOpen = document.getElementById('eye-open');
+      const eyeOff = document.getElementById('eye-off');
+
+      toggleButton.addEventListener('click', () => {
+        const showPassword = passwordInput.type === 'password';
+        passwordInput.type = showPassword ? 'text' : 'password';
+        toggleButton.setAttribute('aria-pressed', String(showPassword));
+        toggleButton.setAttribute('aria-label', showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena');
+        toggleButton.setAttribute('title', showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena');
+        eyeOpen.classList.toggle('hidden', showPassword);
+        eyeOff.classList.toggle('hidden', !showPassword);
+        passwordInput.focus();
+      });
+    })();
+  </script>
+</body>
+</html>

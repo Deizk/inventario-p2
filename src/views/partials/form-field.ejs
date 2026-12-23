@@ -1,4 +1,5 @@
 <%
+  const fieldName = name;
   const fieldType = typeof type !== 'undefined' ? type : 'text';
   const fieldValue = typeof value !== 'undefined' && value !== null ? value : '';
   const fieldRequired = typeof required !== 'undefined' ? required : false;
@@ -7,31 +8,59 @@
   const fieldDisabled = typeof disabled !== 'undefined' ? disabled : false;
   const fieldRows = typeof rows !== 'undefined' ? rows : 3;
   const fieldOptions = typeof options !== 'undefined' ? options : [];
-  const fieldName = name;
-  const inputClass = 'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500';
+  const fieldId = typeof id !== 'undefined' ? id : 'field-' + name;
+  const fieldMinLength = typeof minlength !== 'undefined' && minlength !== null && minlength !== '' ? minlength : null;
+  const fieldMaxLength = typeof maxlength !== 'undefined' && maxlength !== null && maxlength !== '' ? maxlength : null;
+  const fieldPattern = typeof pattern !== 'undefined' && pattern ? pattern : '';
+  const fieldPatternMessage = typeof patternMessage !== 'undefined' ? patternMessage : '';
+  const fieldValidate = typeof validate !== 'undefined' && validate ? validate : '';
+  const fieldInputMode = typeof inputmode !== 'undefined' ? inputmode : '';
+  const fieldAutocomplete = typeof autocomplete !== 'undefined' ? autocomplete : '';
+  const fieldAutofocus = typeof autofocus !== 'undefined' ? autofocus : false;
+  const fieldRequiredMessage = typeof requiredMessage !== 'undefined' ? requiredMessage : '';
+  const fieldCounter = typeof counter !== 'undefined' ? counter : Boolean(fieldType === 'textarea' && fieldMaxLength);
+  const fieldError = typeof error !== 'undefined'
+    ? error
+    : (typeof fieldErrors !== 'undefined' && fieldErrors[fieldName] ? fieldErrors[fieldName] : '');
+  const describedBy = [];
+  if (fieldHelp) describedBy.push(fieldId + '-help');
+  if (fieldError) describedBy.push(fieldId + '-error');
+  const inputClass = 'field' + (fieldType === 'textarea' ? ' field-area' : '') + (fieldError ? ' field-invalid' : '');
 %>
-<label class="block" for="field-<%= fieldName %>">
-  <span class="mb-1.5 block text-sm font-medium text-slate-700">
+<div class="block">
+  <label class="field-label" for="<%= fieldId %>">
     <%= label %><% if (fieldRequired) { %> <span class="text-rose-500">*</span><% } %>
-  </span>
+  </label>
 
   <% if (fieldType === 'textarea') { %>
     <textarea
-      id="field-<%= fieldName %>"
+      id="<%= fieldId %>"
       name="<%= fieldName %>"
       rows="<%= fieldRows %>"
       placeholder="<%= fieldPlaceholder %>"
       class="<%= inputClass %>"
-      <%= fieldRequired ? 'required' : '' %>
-      <%= fieldDisabled ? 'disabled' : '' %>
+      data-field-label="<%= label %>"
+      aria-invalid="<%= fieldError ? 'true' : 'false' %>"
+      <% if (describedBy.length) { %>aria-describedby="<%= describedBy.join(' ') %>"<% } %>
+      <% if (fieldRequiredMessage) { %>data-required-message="<%= fieldRequiredMessage %>"<% } %>
+      <% if (fieldRequired) { %>required<% } %>
+      <% if (fieldDisabled) { %>disabled<% } %>
+      <% if (fieldMinLength !== null) { %>minlength="<%= fieldMinLength %>"<% } %>
+      <% if (fieldMaxLength !== null) { %>maxlength="<%= fieldMaxLength %>"<% } %>
+      <% if (fieldValidate) { %>data-validate="<%= fieldValidate %>"<% } %>
+      <% if (fieldAutocomplete) { %>autocomplete="<%= fieldAutocomplete %>"<% } %>
     ><%= fieldValue %></textarea>
   <% } else if (fieldType === 'select') { %>
     <select
-      id="field-<%= fieldName %>"
+      id="<%= fieldId %>"
       name="<%= fieldName %>"
       class="<%= inputClass %>"
-      <%= fieldRequired ? 'required' : '' %>
-      <%= fieldDisabled ? 'disabled' : '' %>
+      data-field-label="<%= label %>"
+      aria-invalid="<%= fieldError ? 'true' : 'false' %>"
+      <% if (describedBy.length) { %>aria-describedby="<%= describedBy.join(' ') %>"<% } %>
+      <% if (fieldRequiredMessage) { %>data-required-message="<%= fieldRequiredMessage %>"<% } %>
+      <% if (fieldRequired) { %>required<% } %>
+      <% if (fieldDisabled) { %>disabled<% } %>
     >
       <% fieldOptions.forEach((option) => { %>
         <option value="<%= option.value %>" <%= String(option.value) === String(fieldValue) ? 'selected' : '' %>><%= option.label %></option>
@@ -39,21 +68,49 @@
     </select>
   <% } else { %>
     <input
-      id="field-<%= fieldName %>"
+      id="<%= fieldId %>"
       type="<%= fieldType %>"
       name="<%= fieldName %>"
       value="<%= fieldValue %>"
       placeholder="<%= fieldPlaceholder %>"
       class="<%= inputClass %>"
-      <%= fieldRequired ? 'required' : '' %>
-      <%= fieldDisabled ? 'disabled' : '' %>
+      data-field-label="<%= label %>"
+      aria-invalid="<%= fieldError ? 'true' : 'false' %>"
+      <% if (describedBy.length) { %>aria-describedby="<%= describedBy.join(' ') %>"<% } %>
+      <% if (fieldRequiredMessage) { %>data-required-message="<%= fieldRequiredMessage %>"<% } %>
+      <% if (fieldPattern) { %>pattern="<%= fieldPattern %>"<% } %>
+      <% if (fieldPatternMessage) { %>data-pattern-message="<%= fieldPatternMessage %>"<% } %>
+      <% if (fieldValidate) { %>data-validate="<%= fieldValidate %>"<% } %>
+      <% if (fieldInputMode) { %>inputmode="<%= fieldInputMode %>"<% } %>
+      <% if (fieldAutocomplete) { %>autocomplete="<%= fieldAutocomplete %>"<% } %>
+      <% if (fieldRequired) { %>required<% } %>
+      <% if (fieldDisabled) { %>disabled<% } %>
+      <% if (fieldAutofocus) { %>autofocus<% } %>
+      <% if (fieldMinLength !== null) { %>minlength="<%= fieldMinLength %>"<% } %>
+      <% if (fieldMaxLength !== null) { %>maxlength="<%= fieldMaxLength %>"<% } %>
       <% if (typeof step !== 'undefined') { %>step="<%= step %>"<% } %>
       <% if (typeof min !== 'undefined') { %>min="<%= min %>"<% } %>
       <% if (typeof max !== 'undefined') { %>max="<%= max %>"<% } %>
     >
   <% } %>
 
-  <% if (fieldHelp) { %>
-    <span class="mt-1.5 block text-xs text-slate-400"><%= fieldHelp %></span>
+  <% if (fieldHelp || fieldCounter) { %>
+    <div class="mt-1 flex items-start justify-between gap-2">
+      <% if (fieldHelp) { %>
+        <span id="<%= fieldId %>-help" class="block text-[11px] leading-snug text-slate-500"><%= fieldHelp %></span>
+      <% } else { %>
+        <span></span>
+      <% } %>
+      <% if (fieldCounter && fieldMaxLength !== null) { %>
+        <span class="shrink-0 text-[11px] tabular-nums text-slate-400" data-counter-for="<%= fieldId %>">0/<%= fieldMaxLength %></span>
+      <% } %>
+    </div>
   <% } %>
-</label>
+
+  <p
+    id="<%= fieldId %>-error"
+    data-field-error="<%= fieldId %>"
+    role="alert"
+    class="<%= fieldError ? '' : 'hidden ' %>mt-1 text-xs font-medium text-rose-600"
+  ><%= fieldError %></p>
+</div>

@@ -6,23 +6,38 @@
 }) %>
 
 <% if (!products.length) { %>
-  <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800 shadow-sm">
+  <div class="mx-auto max-w-2xl rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 shadow-sm">
     <p class="font-semibold">No hay productos activos disponibles.</p>
-    <p class="mt-1">Crea o activa un producto antes de registrar movimientos de stock.</p>
-    <a href="/productos/nuevo" class="mt-4 inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-700">Crear producto</a>
+    <p class="mt-1 text-xs leading-relaxed">Crea o activa un producto antes de registrar movimientos de stock.</p>
+    <a href="/productos/nuevo" class="btn btn-amber btn-sm mt-3">Crear producto</a>
   </div>
 <% } else { %>
-  <div class="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+  <%
+    const safeFieldErrors = typeof fieldErrors !== 'undefined' ? fieldErrors : {};
+    const productError = safeFieldErrors.product || '';
+  %>
+  <div class="form-card max-w-2xl">
     <%- include('../../partials/form-errors', { formErrors: formErrors }) %>
 
-    <form id="movement-form" method="POST" action="/movimientos" class="grid gap-5">
-      <label class="block" for="field-product">
-        <span class="mb-1.5 block text-sm font-medium text-slate-700">Producto <span class="text-rose-500">*</span></span>
+    <form
+      id="movement-form"
+      method="POST"
+      action="/movimientos"
+      class="grid gap-4"
+      data-validate
+      data-loading-text="Registrando..."
+    >
+      <div>
+        <label class="field-label" for="field-product">Producto <span class="text-rose-500">*</span></label>
         <select
           id="field-product"
           name="product"
           required
-          class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+          data-field-label="Producto"
+          data-required-message="Selecciona un producto valido."
+          aria-invalid="<%= productError ? 'true' : 'false' %>"
+          <% if (productError) { %>aria-describedby="field-product-error"<% } %>
+          class="field<%= productError ? ' field-invalid' : '' %>"
         >
           <option value="">Selecciona un producto</option>
           <% products.forEach((product) => { %>
@@ -33,8 +48,16 @@
             ><%= product.name %> (<%= product.sku %>) · stock: <%= formatNumber(product.stock) %></option>
           <% }) %>
         </select>
-        <span id="stock-hint" class="mt-1.5 block text-xs font-medium text-indigo-600"></span>
-      </label>
+        <div class="mt-1 flex items-start justify-between gap-2">
+          <span id="stock-hint" class="block text-[11px] font-medium text-indigo-600"></span>
+        </div>
+        <p
+          id="field-product-error"
+          data-field-error="field-product"
+          role="alert"
+          class="<%= productError ? '' : 'hidden ' %>mt-1 text-xs font-medium text-rose-600"
+        ><%= productError %></p>
+      </div>
 
       <%- include('../../partials/form-field', {
         label: 'Tipo de movimiento',
@@ -55,8 +78,10 @@
         type: 'number',
         value: formData.quantity,
         required: true,
-        min: 0,
+        min: formData.type === 'ajuste' ? 0 : 1,
+        max: 1000000,
         step: 1,
+        inputmode: 'numeric',
         placeholder: 'Ej. 10',
         help: 'Entrada y salida: unidades a mover. Ajuste: nuevo stock absoluto.'
       }) %>
@@ -66,15 +91,16 @@
         name: 'reason',
         type: 'textarea',
         value: formData.reason,
+        maxlength: 200,
         placeholder: 'Ej. Compra a proveedor, venta, producto danado... (opcional).',
         rows: 3
       }) %>
 
-      <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
-        <a href="/movimientos" class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50">
+      <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+        <a href="/movimientos" class="btn btn-secondary">
           Cancelar
         </a>
-        <button type="submit" class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/30 transition hover:bg-indigo-700">
+        <button type="submit" data-submit-button class="btn btn-primary">
           Registrar movimiento
         </button>
       </div>

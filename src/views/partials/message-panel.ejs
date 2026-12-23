@@ -1,0 +1,94 @@
+<dialog
+  id="message-panel"
+  class="m-auto w-[calc(100%-2rem)] max-w-3xl rounded-xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-900/40"
+  aria-labelledby="message-panel-title"
+>
+  <div class="flex max-h-[90vh] flex-col">
+    <header class="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5">
+      <div class="min-w-0">
+        <p class="section-label text-indigo-600">Mensaje al proveedor</p>
+        <h2 id="message-panel-title" class="mt-0.5 truncate text-base font-bold text-slate-900 sm:text-lg">Proveedor</h2>
+        <p id="message-panel-phone" class="mt-0.5 text-xs text-slate-500"></p>
+      </div>
+      <button
+        type="button"
+        data-message-close
+        class="btn btn-ghost btn-icon shrink-0"
+        aria-label="Cerrar panel de mensajes"
+      >
+        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </header>
+
+    <div class="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[1.05fr_0.95fr]">
+      <form id="message-form" class="flex flex-col gap-3.5 border-b border-slate-100 p-4 sm:p-5 md:border-b-0 md:border-r" novalidate>
+        <div>
+          <p class="section-label mb-2">Plantillas rapidas</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-message-template="pedido" class="chip" aria-pressed="false">
+              Pedido
+            </button>
+            <button type="button" data-message-template="cotizacion" class="chip" aria-pressed="false">
+              Cotizacion
+            </button>
+            <button type="button" data-message-template="recordatorio" class="chip" aria-pressed="false">
+              Recordatorio
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="message-text">Mensaje</label>
+          <textarea
+            id="message-text"
+            name="message"
+            rows="6"
+            maxlength="1000"
+            required
+            placeholder="Escribe el mensaje para el proveedor..."
+            class="field field-area"
+            data-field-label="Mensaje"
+            data-required-message="El mensaje es obligatorio."
+            data-maxlength-message="El mensaje no puede superar 1000 caracteres."
+          ></textarea>
+        </div>
+
+        <div class="flex items-start justify-between gap-3 text-xs">
+          <div class="min-w-0 space-y-1">
+            <p id="message-error" class="hidden text-rose-600" role="alert"></p>
+            <p id="message-success" class="hidden text-emerald-600" role="status"></p>
+            <p id="message-whatsapp-fallback" class="hidden text-slate-500">
+              El navegador bloqueo la ventana nueva.
+              <a id="message-whatsapp-link" href="#" target="_blank" rel="noopener noreferrer" class="font-semibold text-indigo-600 hover:underline">Abrir WhatsApp</a>
+            </p>
+          </div>
+          <span class="shrink-0 tabular-nums text-slate-400"><span id="message-count">0</span>/1000</span>
+        </div>
+
+        <div class="mt-auto flex flex-col-reverse gap-1.5 border-t border-slate-100 pt-3.5 sm:flex-row sm:justify-end">
+          <button type="button" data-message-close class="btn btn-secondary btn-sm">
+            Cerrar
+          </button>
+          <button type="button" id="message-copy" class="btn btn-secondary btn-sm">
+            Copiar
+          </button>
+          <button type="submit" id="message-send" class="btn btn-primary btn-sm">
+            Enviar por WhatsApp
+          </button>
+        </div>
+      </form>
+
+      <section class="flex min-h-0 flex-col p-4 sm:p-5" aria-labelledby="message-history-title">
+        <div class="mb-2.5 flex items-center justify-between gap-2">
+          <h3 id="message-history-title" class="text-xs font-semibold uppercase tracking-wide text-slate-700">Historial de mensajes</h3>
+          <span id="message-history-count" class="badge badge-slate hidden"></span>
+        </div>
+        <div id="message-history" class="min-h-[140px] space-y-2">
+          <p class="text-xs text-slate-400">Selecciona un proveedor para ver su historial.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</dialog>

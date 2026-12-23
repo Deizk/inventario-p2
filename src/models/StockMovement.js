@@ -1,4 +1,5 @@
 const { Schema, model } = require('mongoose');
+const { LIMITS, MAX_QUANTITY } = require('../utils/validation');
 
 const movementTypes = ['entrada', 'salida', 'ajuste'];
 
@@ -17,12 +18,17 @@ const stockMovementSchema = new Schema(
     quantity: {
       type: Number,
       required: [true, 'La cantidad es obligatoria'],
-      min: [0, 'La cantidad no puede ser negativa']
+      min: [0, 'La cantidad no puede ser negativa'],
+      max: [MAX_QUANTITY, 'La cantidad supera el maximo permitido'],
+      validate: {
+        validator: (value) => Number.isInteger(value),
+        message: 'La cantidad debe ser un numero entero'
+      }
     },
     reason: {
       type: String,
       trim: true,
-      maxlength: [200, 'El motivo no puede superar 200 caracteres'],
+      maxlength: [LIMITS.movementReason, 'El motivo no puede superar 200 caracteres'],
       default: ''
     },
     previousStock: {

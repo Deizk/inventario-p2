@@ -1,5 +1,5 @@
 const FIELD_LABELS = {
-  sku: 'SKU',
+  sku: 'Codigo',
   name: 'nombre',
   email: 'correo electronico',
   category: 'categoria',

@@ -9,6 +9,7 @@ const expressLayouts = require('express-ejs-layouts');
 
 const activeTab = require('./middleware/activeTab');
 const flashLocals = require('./middleware/flash');
+const { requireAuth, requireRole } = require('./middleware/auth');
 const { notFound, errorHandler } = require('./middleware/errors');
 const { formatCurrency, formatDate, formatNumber } = require('./utils/format');
 
@@ -21,13 +22,18 @@ app.set('layout extractScripts', false);
 app.use(expressLayouts);
 app.use(activeTab);
 
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+app.use(express.json({ limit: '100kb' }));
 app.use(
   methodOverride((req) => {
-    if (req.body && typeof req.body._method === 'string') return req.body._method;
-    if (req.query && typeof req.query._method === 'string') return req.query._method;
-    return undefined;
+    const method =
+      req.body && typeof req.body._method === 'string'
+        ? req.body._method
+        : req.query && typeof req.query._method === 'string'
+          ? req.query._method
+          : '';
+    const normalized = String(method).trim().toUpperCase();
+    return normalized === 'PUT' || normalized === 'DELETE' ? normalized : undefined;
   })
 );
 app.use(express.static(path.join(__dirname, '..', 'public')));
@@ -56,12 +62,26 @@ app.locals.movementMeta = {
   ajuste: { label: 'Ajuste', classes: 'bg-amber-100 text-amber-700', sign: '=' }
 };
 
-app.get('/', (req, res) => res.redirect('/productos'));
+app.use('/', require('./routes/auth'));
 
-app.use('/productos', require('./routes/products'));
-app.use('/categorias', require('./routes/categories'));
-app.use('/proveedores', require('./routes/suppliers'));
-app.use('/movimientos', require('./routes/movements'));
+app.use(requireAuth);
+
+app.get('/', (req, res) => {
+  const role = req.session.user.role;
+  return res.redirect(role === 'cajero' ? '/mantenimiento' : '/productos');
+});
+
+app.get('/mantenimiento', requireRole('cajero'), (req, res) => {
+  return res.render('pages/cajero/mantenimiento', {
+    title: 'Mantenimiento',
+    layout: false
+  });
+});
+
+app.use('/productos', requireRole('admin'), require('./routes/products'));
+app.use('/categorias', requireRole('admin'), require('./routes/categories'));
+app.use('/proveedores', requireRole('admin'), require('./routes/suppliers'));
+app.use('/movimientos', requireRole('admin'), require('./routes/movements'));
 
 app.use(notFound);
 app.use(errorHandler);

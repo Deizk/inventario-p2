@@ -7,10 +7,16 @@
   actionLabel: 'Volver a proveedores'
 }) %>
 
-<div class="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+<div class="form-card max-w-2xl">
   <%- include('../../partials/form-errors', { formErrors: formErrors }) %>
 
-  <form method="POST" action="<%= isEdit ? `/proveedores/${supplier._id}` : '/proveedores' %>" class="grid gap-5 sm:grid-cols-2">
+  <form
+    method="POST"
+    action="<%= isEdit ? `/proveedores/${supplier._id}` : '/proveedores' %>"
+    class="grid gap-4 sm:grid-cols-2"
+    data-validate
+    data-loading-text="<%= isEdit ? 'Guardando...' : 'Creando...' %>"
+  >
     <% if (isEdit) { %>
       <input type="hidden" name="_method" value="PUT">
     <% } %>
@@ -21,6 +27,8 @@
         name: 'name',
         value: formData.name,
         required: true,
+        maxlength: 100,
+        autocomplete: 'off',
         placeholder: 'Ej. Distribuidora Andina S.A.S.'
       }) %>
     </div>
@@ -29,14 +37,22 @@
       label: 'Persona de contacto',
       name: 'contactName',
       value: formData.contactName,
+      maxlength: 100,
+      autocomplete: 'off',
       placeholder: 'Ej. Maria Gomez'
     }) %>
 
     <%- include('../../partials/form-field', {
       label: 'Telefono',
       name: 'phone',
+      type: 'tel',
       value: formData.phone,
-      placeholder: 'Ej. +57 300 123 4567'
+      maxlength: 30,
+      validate: 'phone',
+      inputmode: 'tel',
+      autocomplete: 'tel',
+      placeholder: 'Ej. +57 300 123 4567',
+      help: 'Entre 7 y 15 digitos. Puedes usar +, espacios, guiones o parentesis.'
     }) %>
 
     <%- include('../../partials/form-field', {
@@ -44,6 +60,9 @@
       name: 'email',
       type: 'email',
       value: formData.email,
+      maxlength: 120,
+      inputmode: 'email',
+      autocomplete: 'email',
       placeholder: 'Ej. ventas@proveedor.com'
     }) %>
 
@@ -52,15 +71,17 @@
         label: 'Direccion',
         name: 'address',
         value: formData.address,
+        maxlength: 200,
+        autocomplete: 'street-address',
         placeholder: 'Direccion o ciudad del proveedor (opcional).'
       }) %>
     </div>
 
-    <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:col-span-2 sm:flex-row sm:justify-end">
-      <a href="/proveedores" class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50">
+    <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:col-span-2 sm:flex-row sm:justify-end">
+      <a href="/proveedores" class="btn btn-secondary">
         Cancelar
       </a>
-      <button type="submit" class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/30 transition hover:bg-indigo-700">
+      <button type="submit" data-submit-button class="btn btn-primary">
         <%= isEdit ? 'Guardar cambios' : 'Crear proveedor' %>
       </button>
     </div>

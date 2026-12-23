@@ -1,4 +1,5 @@
 const { Schema, model } = require('mongoose');
+const { LIMITS } = require('../utils/validation');
 
 const categorySchema = new Schema(
   {
@@ -7,12 +8,12 @@ const categorySchema = new Schema(
       required: [true, 'El nombre de la categoria es obligatorio'],
       trim: true,
       unique: true,
-      maxlength: [80, 'El nombre no puede superar 80 caracteres']
+      maxlength: [LIMITS.categoryName, 'El nombre no puede superar 80 caracteres']
     },
     description: {
       type: String,
       trim: true,
-      maxlength: [250, 'La descripcion no puede superar 250 caracteres'],
+      maxlength: [LIMITS.categoryDescription, 'La descripcion no puede superar 250 caracteres'],
       default: ''
     }
   },

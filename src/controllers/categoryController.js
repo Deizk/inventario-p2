@@ -4,19 +4,49 @@ const Product = require('../models/Product');
 const asyncHandler = require('../utils/asyncHandler');
 const httpError = require('../utils/httpError');
 const { escapeRegex, getPagination, buildExtraQuery } = require('../utils/pagination');
+const {
+  LIMITS,
+  normalizeSearchQuery,
+  messagesFrom,
+  fieldErrorsFrom,
+  expectedFormErrors
+} = require('../utils/validation');
 
-async function renderForm(res, { category = null, formData, formErrors = [], status = 200 }) {
+async function renderForm(
+  res,
+  { category = null, formData, formErrors = [], fieldErrors = {}, status = 200 }
+) {
   return res.status(status).render('pages/categories/form', {
     title: category ? 'Editar categoria' : 'Nueva categoria',
     category,
     isEdit: Boolean(category),
     formData,
-    formErrors
+    formErrors,
+    fieldErrors
   });
 }
 
+function validateCategory(data) {
+  const errors = [];
+
+  if (!data.name) {
+    errors.push({ field: 'name', message: 'El nombre de la categoria es obligatorio.' });
+  } else if (data.name.length > LIMITS.categoryName) {
+    errors.push({ field: 'name', message: 'El nombre no puede superar 80 caracteres.' });
+  }
+
+  if (data.description.length > LIMITS.categoryDescription) {
+    errors.push({
+      field: 'description',
+      message: 'La descripcion no puede superar 250 caracteres.'
+    });
+  }
+
+  return errors;
+}
+
 const index = asyncHandler(async (req, res) => {
-  const q = String(req.query.q || '').trim();
+  const q = normalizeSearchQuery(req.query.q);
   const filter = {};
   if (q) {
     filter.name = new RegExp(escapeRegex(q), 'i');
@@ -50,24 +80,42 @@ const newForm = asyncHandler(async (req, res) => {
 const create = asyncHandler(async (req, res) => {
   const name = String(req.body.name || '').trim();
   const description = String(req.body.description || '').trim();
-  const errors = [];
-
-  if (!name) errors.push('El nombre de la categoria es obligatorio.');
-  else if (name.length > 80) errors.push('El nombre no puede superar 80 caracteres.');
-  if (description.length > 250) errors.push('La descripcion no puede superar 250 caracteres.');
+  const errors = validateCategory({ name, description });
 
   if (!errors.length) {
     const existing = await Category.findOne({
       name: { $regex: `^${escapeRegex(name)}$`, $options: 'i' }
     }).lean();
-    if (existing) errors.push(`Ya existe una categoria llamada "${existing.name}".`);
+    if (existing) {
+      errors.push({
+        field: 'name',
+        message: `Ya existe una categoria llamada "${existing.name}".`
+      });
+    }
   }
 
   if (errors.length) {
-    return renderForm(res, { formData: { name, description }, formErrors: errors, status: 422 });
+    return renderForm(res, {
+      formData: { name, description },
+      formErrors: messagesFrom(errors),
+      fieldErrors: fieldErrorsFrom(errors),
+      status: 422
+    });
   }
 
-  await Category.create({ name, description });
+  try {
+    await Category.create({ name, description });
+  } catch (error) {
+    const expected = expectedFormErrors(error);
+    if (!expected) throw error;
+    return renderForm(res, {
+      formData: { name, description },
+      formErrors: messagesFrom(expected),
+      fieldErrors: fieldErrorsFrom(expected),
+      status: 422
+    });
+  }
+
   req.flash('success', `Categoria "${name}" creada correctamente.`);
   return res.redirect('/categorias');
 });
@@ -94,32 +142,47 @@ const update = asyncHandler(async (req, res) => {
 
   const name = String(req.body.name || '').trim();
   const description = String(req.body.description || '').trim();
-  const errors = [];
-
-  if (!name) errors.push('El nombre de la categoria es obligatorio.');
-  else if (name.length > 80) errors.push('El nombre no puede superar 80 caracteres.');
-  if (description.length > 250) errors.push('La descripcion no puede superar 250 caracteres.');
+  const errors = validateCategory({ name, description });
 
   if (!errors.length) {
     const duplicate = await Category.findOne({
       name: { $regex: `^${escapeRegex(name)}$`, $options: 'i' },
       _id: { $ne: category._id }
     }).lean();
-    if (duplicate) errors.push(`Ya existe otra categoria llamada "${duplicate.name}".`);
+    if (duplicate) {
+      errors.push({
+        field: 'name',
+        message: `Ya existe otra categoria llamada "${duplicate.name}".`
+      });
+    }
   }
 
   if (errors.length) {
     return renderForm(res, {
       category,
       formData: { name, description },
-      formErrors: errors,
+      formErrors: messagesFrom(errors),
+      fieldErrors: fieldErrorsFrom(errors),
       status: 422
     });
   }
 
   category.name = name;
   category.description = description;
-  await category.save();
+
+  try {
+    await category.save();
+  } catch (error) {
+    const expected = expectedFormErrors(error);
+    if (!expected) throw error;
+    return renderForm(res, {
+      category,
+      formData: { name, description },
+      formErrors: messagesFrom(expected),
+      fieldErrors: fieldErrorsFrom(expected),
+      status: 422
+    });
+  }
 
   req.flash('success', `Categoria "${category.name}" actualizada correctamente.`);
   return res.redirect('/categorias');

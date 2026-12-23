@@ -4,15 +4,27 @@ const Product = require('../models/Product');
 const asyncHandler = require('../utils/asyncHandler');
 const httpError = require('../utils/httpError');
 const { escapeRegex, getPagination, buildExtraQuery } = require('../utils/pagination');
-const { EMAIL_REGEX } = require('../utils/validators');
+const {
+  EMAIL_REGEX,
+  LIMITS,
+  isValidPhone,
+  normalizeSearchQuery,
+  messagesFrom,
+  fieldErrorsFrom,
+  expectedFormErrors
+} = require('../utils/validation');
 
-async function renderForm(res, { supplier = null, formData, formErrors = [], status = 200 }) {
+async function renderForm(
+  res,
+  { supplier = null, formData, formErrors = [], fieldErrors = {}, status = 200 }
+) {
   return res.status(status).render('pages/suppliers/form', {
     title: supplier ? 'Editar proveedor' : 'Nuevo proveedor',
     supplier,
     isEdit: Boolean(supplier),
     formData,
-    formErrors
+    formErrors,
+    fieldErrors
   });
 }
 
@@ -29,19 +41,47 @@ function parseSupplier(body) {
 function validateSupplier(data) {
   const errors = [];
 
-  if (!data.name) errors.push('El nombre del proveedor es obligatorio.');
-  else if (data.name.length > 100) errors.push('El nombre no puede superar 100 caracteres.');
-  if (data.contactName.length > 100) errors.push('El contacto no puede superar 100 caracteres.');
-  if (data.phone.length > 30) errors.push('El telefono no puede superar 30 caracteres.');
-  if (data.email && !EMAIL_REGEX.test(data.email)) errors.push('El correo electronico no tiene un formato valido.');
-  if (data.email.length > 120) errors.push('El correo no puede superar 120 caracteres.');
-  if (data.address.length > 200) errors.push('La direccion no puede superar 200 caracteres.');
+  if (!data.name) {
+    errors.push({ field: 'name', message: 'El nombre del proveedor es obligatorio.' });
+  } else if (data.name.length > LIMITS.supplierName) {
+    errors.push({ field: 'name', message: 'El nombre no puede superar 100 caracteres.' });
+  }
+
+  if (data.contactName.length > LIMITS.supplierContact) {
+    errors.push({ field: 'contactName', message: 'El contacto no puede superar 100 caracteres.' });
+  }
+
+  if (data.phone.length > LIMITS.supplierPhone) {
+    errors.push({
+      field: 'phone',
+      message: 'El telefono no puede superar 30 caracteres.'
+    });
+  } else if (data.phone && !isValidPhone(data.phone)) {
+    errors.push({
+      field: 'phone',
+      message:
+        'El telefono debe tener entre 7 y 15 digitos y solo puede incluir numeros, espacios, +, - y parentesis.'
+    });
+  }
+
+  if (data.email.length > LIMITS.supplierEmail) {
+    errors.push({ field: 'email', message: 'El correo no puede superar 120 caracteres.' });
+  } else if (data.email && !EMAIL_REGEX.test(data.email)) {
+    errors.push({
+      field: 'email',
+      message: 'El correo electronico no tiene un formato valido.'
+    });
+  }
+
+  if (data.address.length > LIMITS.supplierAddress) {
+    errors.push({ field: 'address', message: 'La direccion no puede superar 200 caracteres.' });
+  }
 
   return errors;
 }
 
 const index = asyncHandler(async (req, res) => {
-  const q = String(req.query.q || '').trim();
+  const q = normalizeSearchQuery(req.query.q);
   const filter = {};
   if (q) {
     const regex = new RegExp(escapeRegex(q), 'i');
@@ -86,14 +126,36 @@ const create = asyncHandler(async (req, res) => {
     const existing = await Supplier.findOne({
       name: { $regex: `^${escapeRegex(data.name)}$`, $options: 'i' }
     }).lean();
-    if (existing) errors.push(`Ya existe un proveedor llamado "${existing.name}".`);
+    if (existing) {
+      errors.push({
+        field: 'name',
+        message: `Ya existe un proveedor llamado "${existing.name}".`
+      });
+    }
   }
 
   if (errors.length) {
-    return renderForm(res, { formData: data, formErrors: errors, status: 422 });
+    return renderForm(res, {
+      formData: data,
+      formErrors: messagesFrom(errors),
+      fieldErrors: fieldErrorsFrom(errors),
+      status: 422
+    });
   }
 
-  await Supplier.create(data);
+  try {
+    await Supplier.create(data);
+  } catch (error) {
+    const expected = expectedFormErrors(error);
+    if (!expected) throw error;
+    return renderForm(res, {
+      formData: data,
+      formErrors: messagesFrom(expected),
+      fieldErrors: fieldErrorsFrom(expected),
+      status: 422
+    });
+  }
+
   req.flash('success', `Proveedor "${data.name}" creado correctamente.`);
   return res.redirect('/proveedores');
 });
@@ -132,11 +194,22 @@ const update = asyncHandler(async (req, res) => {
       name: { $regex: `^${escapeRegex(data.name)}$`, $options: 'i' },
       _id: { $ne: supplier._id }
     }).lean();
-    if (duplicate) errors.push(`Ya existe otro proveedor llamado "${duplicate.name}".`);
+    if (duplicate) {
+      errors.push({
+        field: 'name',
+        message: `Ya existe otro proveedor llamado "${duplicate.name}".`
+      });
+    }
   }
 
   if (errors.length) {
-    return renderForm(res, { supplier, formData: data, formErrors: errors, status: 422 });
+    return renderForm(res, {
+      supplier,
+      formData: data,
+      formErrors: messagesFrom(errors),
+      fieldErrors: fieldErrorsFrom(errors),
+      status: 422
+    });
   }
 
   supplier.name = data.name;
@@ -144,7 +217,20 @@ const update = asyncHandler(async (req, res) => {
   supplier.phone = data.phone;
   supplier.email = data.email;
   supplier.address = data.address;
-  await supplier.save();
+
+  try {
+    await supplier.save();
+  } catch (error) {
+    const expected = expectedFormErrors(error);
+    if (!expected) throw error;
+    return renderForm(res, {
+      supplier,
+      formData: data,
+      formErrors: messagesFrom(expected),
+      fieldErrors: fieldErrorsFrom(expected),
+      status: 422
+    });
+  }
 
   req.flash('success', `Proveedor "${supplier.name}" actualizado correctamente.`);
   return res.redirect('/proveedores');

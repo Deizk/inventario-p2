@@ -1,7 +1,3 @@
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function isValidEmail(value) {
-  return EMAIL_REGEX.test(String(value));
-}
+const { EMAIL_REGEX, isValidEmail } = require('./validation');
 
 module.exports = { EMAIL_REGEX, isValidEmail };

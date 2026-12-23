@@ -1,11 +1,6 @@
-require('dotenv').config();
-
-const mongoose = require('mongoose');
-const connectDB = require('../src/config/db');
-const Category = require('../src/models/Category');
-const Supplier = require('../src/models/Supplier');
-const Product = require('../src/models/Product');
-const StockMovement = require('../src/models/StockMovement');
+// Datos iniciales propios del sistema de inventario.
+// Se cargan automaticamente al iniciar el servidor solo si la base de datos
+// se encuentra completamente vacia.
 
 const categories = [
   { name: 'Electronica', description: 'Equipos, perifericos y accesorios tecnologicos.' },
@@ -141,79 +136,39 @@ const products = [
   }
 ];
 
-async function seed() {
-  await connectDB();
+// Movimientos iniciales coherentes con el stock actual de cada producto.
+// daysAgo se usa para distribuir las fechas del historial.
+const movements = [
+  { productSku: 'TEC-001', type: 'entrada', quantity: 26, reason: 'Carga inicial de inventario', previousStock: 0, newStock: 26, daysAgo: 5 },
+  { productSku: 'TEC-001', type: 'salida', quantity: 2, reason: 'Venta de mostrador', previousStock: 26, newStock: 24, daysAgo: 1 },
+  { productSku: 'MOU-001', type: 'entrada', quantity: 42, reason: 'Carga inicial de inventario', previousStock: 0, newStock: 42, daysAgo: 6 },
+  { productSku: 'MOU-001', type: 'salida', quantity: 2, reason: 'Venta de mostrador', previousStock: 42, newStock: 40, daysAgo: 2 },
+  { productSku: 'MON-001', type: 'entrada', quantity: 10, reason: 'Carga inicial de inventario', previousStock: 0, newStock: 10, daysAgo: 7 },
+  { productSku: 'MON-001', type: 'salida', quantity: 2, reason: 'Venta de mostrador', previousStock: 10, newStock: 8, daysAgo: 3 },
+  { productSku: 'PAP-001', type: 'entrada', quantity: 60, reason: 'Carga inicial de inventario', previousStock: 0, newStock: 60, daysAgo: 8 },
+  { productSku: 'BOL-001', type: 'entrada', quantity: 5, reason: 'Carga inicial de inventario', previousStock: 0, newStock: 5, daysAgo: 9 },
+  { productSku: 'ASE-001', type: 'entrada', quantity: 18, reason: 'Carga inicial de inventario', previousStock: 0, newStock: 18, daysAgo: 10 },
+  { productSku: 'ASE-002', type: 'entrada', quantity: 4, reason: 'Carga inicial de inventario', previousStock: 0, newStock: 4, daysAgo: 11 },
+  { productSku: 'ALI-001', type: 'entrada', quantity: 30, reason: 'Carga inicial de inventario', previousStock: 0, newStock: 30, daysAgo: 12 },
+  { productSku: 'ALI-002', type: 'entrada', quantity: 12, reason: 'Carga inicial de inventario', previousStock: 0, newStock: 12, daysAgo: 13 },
+  { productSku: 'PAP-002', type: 'entrada', quantity: 75, reason: 'Carga inicial de inventario', previousStock: 0, newStock: 75, daysAgo: 14 }
+];
 
-  console.log('Eliminando datos anteriores...');
-  await Promise.all([
-    StockMovement.deleteMany({}),
-    Product.deleteMany({}),
-    Category.deleteMany({}),
-    Supplier.deleteMany({})
-  ]);
+// Usuarios iniciales del sistema. Las contrasenas se leen de .env y se
+// almacenan en la base de datos unicamente como hash bcrypt.
+const users = [
+  {
+    username: (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase(),
+    name: (process.env.ADMIN_NAME || 'Administrador').trim(),
+    role: 'admin',
+    password: process.env.ADMIN_PASSWORD || 'Admin123*'
+  },
+  {
+    username: (process.env.CASHIER_USERNAME || 'cajero').trim().toLowerCase(),
+    name: (process.env.CASHIER_NAME || 'Cajero').trim(),
+    role: 'cajero',
+    password: process.env.CASHIER_PASSWORD || 'Cajero123*'
+  }
+];
 
-  const createdCategories = await Category.insertMany(categories);
-  const createdSuppliers = await Supplier.insertMany(suppliers);
-
-  const categoryMap = new Map(createdCategories.map((category) => [category.name, category._id]));
-  const supplierMap = new Map(createdSuppliers.map((supplier) => [supplier.name, supplier._id]));
-
-  const productDocs = products.map((product) => ({
-    name: product.name,
-    sku: product.sku,
-    description: product.description,
-    price: product.price,
-    stock: product.stock,
-    minStock: product.minStock,
-    category: categoryMap.get(product.categoryName),
-    supplier: supplierMap.get(product.supplierName),
-    active: true
-  }));
-
-  const createdProducts = await Product.insertMany(productDocs);
-
-  const movements = [];
-  createdProducts.forEach((product, index) => {
-    const sold = index < 3 ? 2 : 0;
-    const initialStock = product.stock + sold;
-
-    movements.push({
-      product: product._id,
-      type: 'entrada',
-      quantity: initialStock,
-      reason: 'Carga inicial de inventario',
-      previousStock: 0,
-      newStock: initialStock,
-      createdAt: new Date(Date.now() - (index + 5) * 86400000)
-    });
-
-    if (sold > 0) {
-      movements.push({
-        product: product._id,
-        type: 'salida',
-        quantity: sold,
-        reason: 'Venta de mostrador',
-        previousStock: initialStock,
-        newStock: product.stock,
-        createdAt: new Date(Date.now() - (index + 1) * 86400000)
-      });
-    }
-  });
-
-  await StockMovement.insertMany(movements);
-
-  console.log('Datos de ejemplo cargados correctamente:');
-  console.log(`- ${createdCategories.length} categorias`);
-  console.log(`- ${createdSuppliers.length} proveedores`);
-  console.log(`- ${createdProducts.length} productos`);
-  console.log(`- ${movements.length} movimientos de stock`);
-}
-
-seed()
-  .catch((error) => {
-    console.error('Error al cargar los datos de ejemplo:', error.message);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await mongoose.disconnect();
-  });
+module.exports = { categories, suppliers, products, movements, users };

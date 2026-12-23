@@ -19,9 +19,164 @@
   };
 </script>
 
+<style type="text/tailwindcss">
+  @layer components {
+    .btn {
+      @apply inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold leading-none transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
+    }
+
+    .btn-sm {
+      @apply h-8 gap-1 px-3 text-xs;
+    }
+
+    .btn-icon {
+      @apply h-8 w-8 p-0;
+    }
+
+    .btn-primary {
+      @apply bg-indigo-600 text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 focus-visible:ring-indigo-500;
+    }
+
+    .btn-secondary {
+      @apply border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-800 focus-visible:ring-slate-400;
+    }
+
+    .btn-dark {
+      @apply bg-slate-900 text-white hover:bg-slate-800 focus-visible:ring-slate-700;
+    }
+
+    .btn-danger {
+      @apply bg-rose-600 text-white shadow-sm shadow-rose-600/20 hover:bg-rose-700 focus-visible:ring-rose-500;
+    }
+
+    .btn-amber {
+      @apply bg-amber-600 text-white shadow-sm shadow-amber-600/20 hover:bg-amber-700 focus-visible:ring-amber-500;
+    }
+
+    .btn-ghost {
+      @apply text-slate-500 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:ring-indigo-400;
+    }
+
+    .btn-ghost-danger {
+      @apply text-slate-500 hover:bg-rose-50 hover:text-rose-700 focus-visible:ring-rose-400;
+    }
+
+    .chip {
+      @apply inline-flex h-7 items-center justify-center rounded-full border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300;
+    }
+
+    .chip[aria-pressed="true"] {
+      @apply border-indigo-300 bg-indigo-50 text-indigo-700;
+    }
+
+    .card {
+      @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+    }
+
+    .form-card {
+      @apply mx-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6;
+    }
+
+    .filter-bar {
+      @apply mb-4 grid gap-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-sm;
+    }
+
+    .field {
+      @apply h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500;
+    }
+
+    .field-area {
+      @apply h-auto min-h-[5.5rem] resize-y py-2 leading-relaxed;
+    }
+
+    .field-invalid {
+      @apply border-rose-400 ring-2 ring-rose-500/10 focus:border-rose-500 focus:ring-rose-500/15;
+    }
+
+    .field-label {
+      @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600;
+    }
+
+    .section-label {
+      @apply text-[11px] font-semibold uppercase tracking-wider text-slate-500;
+    }
+
+    .badge {
+      @apply inline-flex items-center justify-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold;
+    }
+
+    .badge-indigo {
+      @apply bg-indigo-50 text-indigo-700;
+    }
+
+    .badge-slate {
+      @apply bg-slate-100 text-slate-500;
+    }
+
+    .badge-emerald {
+      @apply bg-emerald-100 text-emerald-700;
+    }
+
+    .badge-rose {
+      @apply bg-rose-100 text-rose-700;
+    }
+
+    .badge-amber {
+      @apply bg-amber-100 text-amber-700;
+    }
+
+    .table-wrap {
+      @apply overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm;
+    }
+
+    .table-base {
+      @apply min-w-full text-left text-sm;
+    }
+
+    .table-head {
+      @apply bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500;
+    }
+
+    .th-cell {
+      @apply px-3 py-2.5 font-semibold;
+    }
+
+    .td-cell {
+      @apply px-3 py-2.5 align-middle;
+    }
+
+    .row-hover {
+      @apply transition hover:bg-slate-50/70;
+    }
+  }
+</style>
+
 <style>
   dialog::backdrop {
     background: rgba(15, 23, 42, 0.55);
     backdrop-filter: blur(2px);
+  }
+
+  .btn-spinner {
+    display: inline-block;
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 9999px;
+    animation: inv-spin 0.7s linear infinite;
+  }
+
+  @keyframes inv-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn-spinner {
+      animation-duration: 1.5s;
+    }
   }
 </style>

@@ -1,20 +1,20 @@
 <% if (pagination && pagination.pages > 1) { %>
-  <div class="mt-4 flex flex-col items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm sm:flex-row">
+  <div class="mt-3 flex flex-col items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs shadow-sm sm:flex-row">
     <p class="text-slate-500">
       Pagina <span class="font-semibold text-slate-700"><%= pagination.page %></span> de
       <span class="font-semibold text-slate-700"><%= pagination.pages %></span> ·
       <span class="font-semibold text-slate-700"><%= pagination.total %></span> registro(s)
     </p>
 
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-1.5">
       <a
         href="<%= baseUrl %>?page=<%= pagination.page - 1 %><%= extraQuery %>"
-        class="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 transition hover:bg-slate-50 <%= pagination.hasPrev ? '' : 'pointer-events-none opacity-40' %>"
+        class="btn btn-secondary btn-sm <%= pagination.hasPrev ? '' : 'pointer-events-none opacity-40' %>"
         <%= pagination.hasPrev ? '' : 'tabindex="-1" aria-disabled="true"' %>
       >Anterior</a>
       <a
         href="<%= baseUrl %>?page=<%= pagination.page + 1 %><%= extraQuery %>"
-        class="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 transition hover:bg-slate-50 <%= pagination.hasNext ? '' : 'pointer-events-none opacity-40' %>"
+        class="btn btn-secondary btn-sm <%= pagination.hasNext ? '' : 'pointer-events-none opacity-40' %>"
         <%= pagination.hasNext ? '' : 'tabindex="-1" aria-disabled="true"' %>
       >Siguiente</a>
     </div>

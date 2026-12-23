@@ -41,7 +41,7 @@ test('normalizeError: E11000 con SKU responde 409 con mensaje claro', () => {
 
   assert.equal(result.status, 409);
   assert.equal(result.title, 'Registro duplicado');
-  assert.equal(result.message, 'Ya existe un registro con ese SKU (TEC-001).');
+  assert.equal(result.message, 'Ya existe un registro con ese Codigo (TEC-001).');
   assert.deepEqual(result.errors, []);
 });
 

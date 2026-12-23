@@ -6,21 +6,34 @@ const StockMovement = require('../models/StockMovement');
 const asyncHandler = require('../utils/asyncHandler');
 const httpError = require('../utils/httpError');
 const { escapeRegex, getPagination, buildExtraQuery } = require('../utils/pagination');
+const {
+  LIMITS,
+  MAX_PRICE,
+  MAX_STOCK,
+  isValidSku,
+  normalizeSearchQuery,
+  isFiniteNumber,
+  isIntegerInRange,
+  numberFromInput,
+  messagesFrom,
+  fieldErrorsFrom,
+  expectedFormErrors
+} = require('../utils/validation');
 
 function parseProduct(body) {
   const data = {
     name: String(body.name || '').trim(),
     sku: String(body.sku || '').trim().toUpperCase(),
     description: String(body.description || '').trim(),
-    price: body.price === '' || body.price == null ? undefined : Number(body.price),
-    minStock: body.minStock === '' || body.minStock == null ? 5 : Number(body.minStock),
+    price: numberFromInput(body.price),
+    minStock: body.minStock === '' || body.minStock == null ? 5 : numberFromInput(body.minStock),
     category: String(body.category || '').trim(),
     supplier: String(body.supplier || '').trim(),
     active: body.active === 'on' || body.active === 'true'
   };
 
   if (body.stock !== undefined && body.stock !== '') {
-    data.stock = Number(body.stock);
+    data.stock = numberFromInput(body.stock);
   }
 
   return data;
@@ -29,35 +42,70 @@ function parseProduct(body) {
 function validateProduct(data, { requireStock }) {
   const errors = [];
 
-  if (!data.name) errors.push('El nombre del producto es obligatorio.');
-  else if (data.name.length > 120) errors.push('El nombre no puede superar 120 caracteres.');
-  if (!data.sku) errors.push('El SKU es obligatorio.');
-  else if (data.sku.length > 40) errors.push('El SKU no puede superar 40 caracteres.');
+  if (!data.name) {
+    errors.push({ field: 'name', message: 'El nombre del producto es obligatorio.' });
+  } else if (data.name.length > LIMITS.productName) {
+    errors.push({ field: 'name', message: 'El nombre no puede superar 120 caracteres.' });
+  }
 
-  if (data.price === undefined || Number.isNaN(data.price)) {
-    errors.push('El precio es obligatorio y debe ser un numero valido.');
+  if (!data.sku) {
+    errors.push({ field: 'sku', message: 'El Codigo es obligatorio.' });
+  } else if (data.sku.length > LIMITS.productSku) {
+    errors.push({ field: 'sku', message: 'El Codigo no puede superar 40 caracteres.' });
+  } else if (!isValidSku(data.sku)) {
+    errors.push({
+      field: 'sku',
+      message: 'El Codigo solo puede contener letras, numeros, puntos, guiones y guiones bajos.'
+    });
+  }
+
+  if (data.description.length > LIMITS.productDescription) {
+    errors.push({ field: 'description', message: 'La descripcion no puede superar 400 caracteres.' });
+  }
+
+  if (data.price === undefined || !isFiniteNumber(data.price)) {
+    errors.push({
+      field: 'price',
+      message: 'El precio es obligatorio y debe ser un numero valido.'
+    });
   } else if (data.price < 0) {
-    errors.push('El precio no puede ser negativo.');
+    errors.push({ field: 'price', message: 'El precio no puede ser negativo.' });
+  } else if (data.price > MAX_PRICE) {
+    errors.push({ field: 'price', message: 'El precio supera el maximo permitido.' });
   }
 
   if (requireStock) {
-    if (data.stock === undefined || Number.isNaN(data.stock)) {
-      errors.push('El stock inicial es obligatorio y debe ser un numero entero.');
-    } else if (!Number.isInteger(data.stock) || data.stock < 0) {
-      errors.push('El stock inicial debe ser un entero mayor o igual a 0.');
+    if (data.stock === undefined || !isFiniteNumber(data.stock)) {
+      errors.push({
+        field: 'stock',
+        message: 'El stock inicial es obligatorio y debe ser un numero entero.'
+      });
+    } else if (!isIntegerInRange(data.stock, 0, MAX_STOCK)) {
+      errors.push({
+        field: 'stock',
+        message: 'El stock inicial debe ser un entero entre 0 y 1.000.000.'
+      });
     }
   }
 
-  if (Number.isNaN(data.minStock) || !Number.isInteger(data.minStock) || data.minStock < 0) {
-    errors.push('El stock minimo debe ser un entero mayor o igual a 0.');
+  if (!isFiniteNumber(data.minStock) || !Number.isInteger(data.minStock) || data.minStock < 0) {
+    errors.push({
+      field: 'minStock',
+      message: 'El stock minimo debe ser un entero mayor o igual a 0.'
+    });
+  } else if (data.minStock > MAX_STOCK) {
+    errors.push({
+      field: 'minStock',
+      message: 'El stock minimo no puede superar 1.000.000.'
+    });
   }
 
   if (!data.category || !mongoose.isValidObjectId(data.category)) {
-    errors.push('Selecciona una categoria valida.');
+    errors.push({ field: 'category', message: 'Selecciona una categoria valida.' });
   }
 
   if (data.supplier && !mongoose.isValidObjectId(data.supplier)) {
-    errors.push('El proveedor seleccionado no es valido.');
+    errors.push({ field: 'supplier', message: 'El proveedor seleccionado no es valido.' });
   }
 
   return errors;
@@ -80,7 +128,24 @@ function toFormData(product) {
   };
 }
 
-async function renderProductForm(res, { product = null, formData, formErrors = [], status = 200 }) {
+function formDataFromBody(body, { productStock } = {}) {
+  return {
+    name: body.name || '',
+    sku: body.sku || '',
+    description: body.description || '',
+    price: body.price ?? '',
+    stock: productStock ?? (body.stock ?? ''),
+    minStock: body.minStock ?? '',
+    category: String(body.category || ''),
+    supplier: String(body.supplier || ''),
+    active: body.active === 'on'
+  };
+}
+
+async function renderProductForm(
+  res,
+  { product = null, formData, formErrors = [], fieldErrors = {}, status = 200 }
+) {
   const [categories, suppliers] = await Promise.all([
     Category.find().sort({ name: 1 }).lean(),
     Supplier.find().sort({ name: 1 }).lean()
@@ -92,21 +157,23 @@ async function renderProductForm(res, { product = null, formData, formErrors = [
     isEdit: Boolean(product),
     formData,
     formErrors,
+    fieldErrors,
     categories,
     suppliers
   });
 }
 
 const index = asyncHandler(async (req, res) => {
-  const q = String(req.query.q || '').trim();
-  const categoria = String(req.query.categoria || '').trim();
+  const q = normalizeSearchQuery(req.query.q);
+  const categoriaRaw = String(req.query.categoria || '').trim();
+  const categoria = categoriaRaw && mongoose.isValidObjectId(categoriaRaw) ? categoriaRaw : '';
   const filter = {};
 
   if (q) {
     const regex = new RegExp(escapeRegex(q), 'i');
     filter.$or = [{ name: regex }, { sku: regex }];
   }
-  if (categoria && mongoose.isValidObjectId(categoria)) {
+  if (categoria) {
     filter.category = categoria;
   }
 
@@ -137,26 +204,24 @@ const index = asyncHandler(async (req, res) => {
 
 const newForm = asyncHandler(async (req, res) => {
   return renderProductForm(res, {
-    formData: { name: '', sku: '', description: '', price: '', stock: 0, minStock: 5, category: '', supplier: '', active: true }
+    formData: {
+      name: '',
+      sku: '',
+      description: '',
+      price: '',
+      stock: 0,
+      minStock: 5,
+      category: '',
+      supplier: '',
+      active: true
+    }
   });
 });
 
 const create = asyncHandler(async (req, res) => {
   const data = parseProduct(req.body);
   const errors = validateProduct(data, { requireStock: true });
-  const raw = req.body;
-
-  const formData = {
-    name: raw.name || '',
-    sku: raw.sku || '',
-    description: raw.description || '',
-    price: raw.price ?? '',
-    stock: raw.stock ?? '',
-    minStock: raw.minStock ?? '',
-    category: String(raw.category || ''),
-    supplier: String(raw.supplier || ''),
-    active: raw.active === 'on'
-  };
+  const formData = formDataFromBody(req.body);
 
   if (!errors.length) {
     const [categoryExists, supplierExists, skuExists] = await Promise.all([
@@ -165,26 +230,51 @@ const create = asyncHandler(async (req, res) => {
       Product.exists({ sku: data.sku })
     ]);
 
-    if (!categoryExists) errors.push('La categoria seleccionada no existe.');
-    if (!supplierExists) errors.push('El proveedor seleccionado no existe.');
-    if (skuExists) errors.push(`Ya existe un producto con el SKU ${data.sku}.`);
+    if (!categoryExists) {
+      errors.push({ field: 'category', message: 'La categoria seleccionada no existe.' });
+    }
+    if (!supplierExists) {
+      errors.push({ field: 'supplier', message: 'El proveedor seleccionado no existe.' });
+    }
+    if (skuExists) {
+      errors.push({
+        field: 'sku',
+        message: `Ya existe un producto con el Codigo ${data.sku}.`
+      });
+    }
   }
 
   if (errors.length) {
-    return renderProductForm(res, { formData, formErrors: errors, status: 422 });
+    return renderProductForm(res, {
+      formData,
+      formErrors: messagesFrom(errors),
+      fieldErrors: fieldErrorsFrom(errors),
+      status: 422
+    });
   }
 
-  await Product.create({
-    name: data.name,
-    sku: data.sku,
-    description: data.description,
-    price: data.price,
-    stock: data.stock,
-    minStock: data.minStock,
-    category: data.category,
-    supplier: data.supplier || null,
-    active: data.active
-  });
+  try {
+    await Product.create({
+      name: data.name,
+      sku: data.sku,
+      description: data.description,
+      price: data.price,
+      stock: data.stock,
+      minStock: data.minStock,
+      category: data.category,
+      supplier: data.supplier || null,
+      active: data.active
+    });
+  } catch (error) {
+    const expected = expectedFormErrors(error);
+    if (!expected) throw error;
+    return renderProductForm(res, {
+      formData,
+      formErrors: messagesFrom(expected),
+      fieldErrors: fieldErrorsFrom(expected),
+      status: 422
+    });
+  }
 
   req.flash('success', `Producto "${data.name}" creado correctamente.`);
   return res.redirect('/productos');
@@ -209,19 +299,7 @@ const update = asyncHandler(async (req, res) => {
 
   const data = parseProduct(req.body);
   const errors = validateProduct({ ...data, stock: product.stock }, { requireStock: false });
-  const raw = req.body;
-
-  const formData = {
-    name: raw.name || '',
-    sku: raw.sku || '',
-    description: raw.description || '',
-    price: raw.price ?? '',
-    stock: product.stock,
-    minStock: raw.minStock ?? '',
-    category: String(raw.category || ''),
-    supplier: String(raw.supplier || ''),
-    active: raw.active === 'on'
-  };
+  const formData = formDataFromBody(req.body, { productStock: product.stock });
 
   if (!errors.length) {
     const [categoryExists, supplierExists, duplicateSku] = await Promise.all([
@@ -230,13 +308,28 @@ const update = asyncHandler(async (req, res) => {
       Product.findOne({ sku: data.sku, _id: { $ne: product._id } }).lean()
     ]);
 
-    if (!categoryExists) errors.push('La categoria seleccionada no existe.');
-    if (!supplierExists) errors.push('El proveedor seleccionado no existe.');
-    if (duplicateSku) errors.push(`Ya existe otro producto con el SKU ${data.sku}.`);
+    if (!categoryExists) {
+      errors.push({ field: 'category', message: 'La categoria seleccionada no existe.' });
+    }
+    if (!supplierExists) {
+      errors.push({ field: 'supplier', message: 'El proveedor seleccionado no existe.' });
+    }
+    if (duplicateSku) {
+      errors.push({
+        field: 'sku',
+        message: `Ya existe otro producto con el Codigo ${data.sku}.`
+      });
+    }
   }
 
   if (errors.length) {
-    return renderProductForm(res, { product, formData, formErrors: errors, status: 422 });
+    return renderProductForm(res, {
+      product,
+      formData,
+      formErrors: messagesFrom(errors),
+      fieldErrors: fieldErrorsFrom(errors),
+      status: 422
+    });
   }
 
   product.name = data.name;
@@ -248,7 +341,19 @@ const update = asyncHandler(async (req, res) => {
   product.supplier = data.supplier || null;
   product.active = data.active;
 
-  await product.save();
+  try {
+    await product.save();
+  } catch (error) {
+    const expected = expectedFormErrors(error);
+    if (!expected) throw error;
+    return renderProductForm(res, {
+      product,
+      formData,
+      formErrors: messagesFrom(expected),
+      fieldErrors: fieldErrorsFrom(expected),
+      status: 422
+    });
+  }
 
   req.flash('success', `Producto "${product.name}" actualizado correctamente.`);
   return res.redirect('/productos');

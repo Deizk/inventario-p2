@@ -1,4 +1,10 @@
 const { Schema, model } = require('mongoose');
+const {
+  LIMITS,
+  MAX_PRICE,
+  MAX_STOCK,
+  SKU_REGEX
+} = require('../utils/validation');
 
 const productSchema = new Schema(
   {
@@ -6,36 +12,51 @@ const productSchema = new Schema(
       type: String,
       required: [true, 'El nombre del producto es obligatorio'],
       trim: true,
-      maxlength: [120, 'El nombre no puede superar 120 caracteres']
+      maxlength: [LIMITS.productName, 'El nombre no puede superar 120 caracteres']
     },
     sku: {
       type: String,
-      required: [true, 'El SKU es obligatorio'],
+      required: [true, 'El Codigo es obligatorio'],
       trim: true,
       uppercase: true,
       unique: true,
-      maxlength: [40, 'El SKU no puede superar 40 caracteres']
+      maxlength: [LIMITS.productSku, 'El Codigo no puede superar 40 caracteres'],
+      match: [
+        SKU_REGEX,
+        'El Codigo solo puede contener letras, numeros, puntos, guiones y guiones bajos.'
+      ]
     },
     description: {
       type: String,
       trim: true,
-      maxlength: [400, 'La descripcion no puede superar 400 caracteres'],
+      maxlength: [LIMITS.productDescription, 'La descripcion no puede superar 400 caracteres'],
       default: ''
     },
     price: {
       type: Number,
       required: [true, 'El precio es obligatorio'],
-      min: [0, 'El precio no puede ser negativo']
+      min: [0, 'El precio no puede ser negativo'],
+      max: [MAX_PRICE, 'El precio supera el maximo permitido']
     },
     stock: {
       type: Number,
       default: 0,
-      min: [0, 'El stock no puede ser negativo']
+      min: [0, 'El stock no puede ser negativo'],
+      max: [MAX_STOCK, 'El stock supera el maximo permitido'],
+      validate: {
+        validator: (value) => Number.isInteger(value),
+        message: 'El stock debe ser un numero entero'
+      }
     },
     minStock: {
       type: Number,
       default: 5,
-      min: [0, 'El stock minimo no puede ser negativo']
+      min: [0, 'El stock minimo no puede ser negativo'],
+      max: [MAX_STOCK, 'El stock minimo supera el maximo permitido'],
+      validate: {
+        validator: (value) => Number.isInteger(value),
+        message: 'El stock minimo debe ser un numero entero'
+      }
     },
     category: {
       type: Schema.Types.ObjectId,

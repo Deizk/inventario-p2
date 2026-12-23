@@ -4,16 +4,28 @@ const Product = require('../models/Product');
 const asyncHandler = require('../utils/asyncHandler');
 const httpError = require('../utils/httpError');
 const { getPagination, buildExtraQuery } = require('../utils/pagination');
+const {
+  LIMITS,
+  MAX_STOCK,
+  MAX_QUANTITY,
+  isFiniteNumber,
+  numberFromInput,
+  messagesFrom,
+  fieldErrorsFrom
+} = require('../utils/validation');
 
 const VALID_TYPES = ['entrada', 'salida', 'ajuste'];
 
 const index = asyncHandler(async (req, res) => {
-  const producto = String(req.query.producto || '').trim();
-  const tipo = String(req.query.tipo || '').trim();
+  const productoRaw = String(req.query.producto || '').trim();
+  const producto =
+    productoRaw && mongoose.isValidObjectId(productoRaw) ? productoRaw : '';
+  const tipoRaw = String(req.query.tipo || '').trim();
+  const tipo = VALID_TYPES.includes(tipoRaw) ? tipoRaw : '';
   const filter = {};
 
-  if (producto && mongoose.isValidObjectId(producto)) filter.product = producto;
-  if (VALID_TYPES.includes(tipo)) filter.type = tipo;
+  if (producto) filter.product = producto;
+  if (tipo) filter.type = tipo;
 
   const total = await StockMovement.countDocuments(filter);
   const pagination = getPagination(req.query, total, 10);
@@ -40,18 +52,24 @@ const index = asyncHandler(async (req, res) => {
 });
 
 const newForm = asyncHandler(async (req, res) => {
+  const requested = String(req.query.producto || '').trim();
+  const productId =
+    requested && mongoose.isValidObjectId(requested) && (await Product.exists({ _id: requested, active: true }))
+      ? requested
+      : '';
   const products = await Product.find({ active: true }).sort({ name: 1 }).select('name sku stock').lean();
 
   return res.render('pages/movements/form', {
     title: 'Registrar movimiento',
     products,
     formData: {
-      product: String(req.query.producto || ''),
+      product: productId,
       type: 'entrada',
       quantity: '',
       reason: ''
     },
-    formErrors: []
+    formErrors: [],
+    fieldErrors: {}
   });
 });
 
@@ -59,79 +77,126 @@ const create = asyncHandler(async (req, res) => {
   const productId = String(req.body.product || '').trim();
   const type = String(req.body.type || '').trim();
   const reason = String(req.body.reason || '').trim();
-  const quantity = Number(req.body.quantity);
+  const quantity = numberFromInput(req.body.quantity);
   const errors = [];
 
-  if (!mongoose.isValidObjectId(productId)) errors.push('Selecciona un producto valido.');
-  if (!VALID_TYPES.includes(type)) errors.push('Selecciona un tipo de movimiento valido.');
-
-  if (req.body.quantity === '' || req.body.quantity == null || Number.isNaN(quantity)) {
-    errors.push('La cantidad es obligatoria y debe ser numerica.');
-  } else if (!Number.isInteger(quantity)) {
-    errors.push('La cantidad debe ser un numero entero.');
-  } else if (type === 'ajuste' && quantity < 0) {
-    errors.push('El nuevo stock no puede ser negativo.');
-  } else if (type !== 'ajuste' && quantity < 1) {
-    errors.push('La cantidad debe ser mayor o igual a 1.');
+  if (!productId || !mongoose.isValidObjectId(productId)) {
+    errors.push({ field: 'product', message: 'Selecciona un producto valido.' });
+  }
+  if (!VALID_TYPES.includes(type)) {
+    errors.push({ field: 'type', message: 'Selecciona un tipo de movimiento valido.' });
   }
 
-  if (reason.length > 200) errors.push('El motivo no puede superar 200 caracteres.');
+  if (quantity === undefined || !isFiniteNumber(quantity)) {
+    errors.push({
+      field: 'quantity',
+      message: 'La cantidad es obligatoria y debe ser numerica.'
+    });
+  } else if (!Number.isInteger(quantity)) {
+    errors.push({ field: 'quantity', message: 'La cantidad debe ser un numero entero.' });
+  } else if (quantity > MAX_QUANTITY) {
+    errors.push({
+      field: 'quantity',
+      message: 'La cantidad no puede superar 1.000.000 de unidades.'
+    });
+  } else if (type === 'ajuste' && quantity < 0) {
+    errors.push({ field: 'quantity', message: 'El nuevo stock no puede ser negativo.' });
+  } else if (type !== 'ajuste' && quantity < 1) {
+    errors.push({ field: 'quantity', message: 'La cantidad debe ser mayor o igual a 1.' });
+  }
+
+  if (reason.length > LIMITS.movementReason) {
+    errors.push({ field: 'reason', message: 'El motivo no puede superar 200 caracteres.' });
+  }
 
   const renderWithErrors = async () => {
-    const products = await Product.find({ active: true }).sort({ name: 1 }).select('name sku stock').lean();
+    const products = await Product.find({ active: true })
+      .sort({ name: 1 })
+      .select('name sku stock')
+      .lean();
     return res.status(422).render('pages/movements/form', {
       title: 'Registrar movimiento',
       products,
       formData: { product: productId, type, quantity: req.body.quantity ?? '', reason },
-      formErrors: errors
+      formErrors: messagesFrom(errors),
+      fieldErrors: fieldErrorsFrom(errors)
     });
   };
 
   if (errors.length) return renderWithErrors();
+
+  const currentProduct = await Product.findById(productId).select('name active stock').lean();
+  if (!currentProduct) {
+    errors.push({ field: 'product', message: 'El producto seleccionado no existe.' });
+    return renderWithErrors();
+  }
+  if (!currentProduct.active) {
+    errors.push({
+      field: 'product',
+      message: 'El producto seleccionado esta inactivo y no admite movimientos.'
+    });
+    return renderWithErrors();
+  }
+
+  if (type === 'entrada' && currentProduct.stock + quantity > MAX_STOCK) {
+    errors.push({
+      field: 'quantity',
+      message: 'La entrada supera el stock maximo permitido de 1.000.000 de unidades.'
+    });
+    return renderWithErrors();
+  }
 
   let previousStock;
   let updatedProduct;
 
   if (type === 'entrada') {
     updatedProduct = await Product.findOneAndUpdate(
-      { _id: productId },
+      { _id: productId, active: true, stock: { $lte: MAX_STOCK - quantity } },
       { $inc: { stock: quantity } },
       { new: true }
     );
-    if (updatedProduct) previousStock = updatedProduct.stock - quantity;
+    if (!updatedProduct) {
+      const stillAvailable = await Product.exists({ _id: productId, active: true });
+      errors.push({
+        field: 'quantity',
+        message: stillAvailable
+          ? 'No se pudo registrar la entrada porque el stock superaria el maximo permitido.'
+          : 'El producto seleccionado ya no existe o esta inactivo.'
+      });
+      return renderWithErrors();
+    }
+    previousStock = updatedProduct.stock - quantity;
   } else if (type === 'salida') {
     updatedProduct = await Product.findOneAndUpdate(
-      { _id: productId, stock: { $gte: quantity } },
+      { _id: productId, active: true, stock: { $gte: quantity } },
       { $inc: { stock: -quantity } },
       { new: true }
     );
     if (!updatedProduct) {
-      const exists = await Product.exists({ _id: productId });
-      errors.push(
-        exists
+      const stillAvailable = await Product.exists({ _id: productId, active: true });
+      errors.push({
+        field: 'quantity',
+        message: stillAvailable
           ? 'Stock insuficiente: la cantidad solicitada supera el stock disponible.'
-          : 'El producto seleccionado no existe.'
-      );
+          : 'El producto seleccionado ya no existe o esta inactivo.'
+      });
       return renderWithErrors();
     }
     previousStock = updatedProduct.stock + quantity;
   } else {
-    const current = await Product.findById(productId);
-    if (!current) {
-      errors.push('El producto seleccionado no existe.');
-      return renderWithErrors();
-    }
-    previousStock = current.stock;
     updatedProduct = await Product.findOneAndUpdate(
-      { _id: productId },
+      { _id: productId, active: true },
       { stock: quantity },
       { new: true }
     );
-  }
-
-  if (!updatedProduct) {
-    errors.push('El producto seleccionado no existe.');
-    return renderWithErrors();
+    if (!updatedProduct) {
+      errors.push({
+        field: 'product',
+        message: 'El producto seleccionado ya no existe o esta inactivo.'
+      });
+      return renderWithErrors();
+    }
+    previousStock = currentProduct.stock;
   }
 
   try {
